@@ -1,0 +1,8 @@
+{"arrivals": [
+  {"line": "1", "dest": "תל אביב", "eta_min": 4},
+  {"line": "2", "dest": "פתח תקווה", "eta_min": 9},
+  {"line": "3", "dest": "ירושלים", "eta_min": 14},
+  {"line": "18", "dest": "קו 18 לרמת גן 5", "eta_min": 17},
+  {"line": "24", "dest": "חיפה", "eta_min": 22},
+  {"line": "99", "dest": "באר שבע", "eta_min": 30}
+]}

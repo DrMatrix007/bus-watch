@@ -1,0 +1,8 @@
+{"stops": [
+  {"id": "21345", "name": "Savidor Central Station", "distance_m": 120},
+  {"id": "21346", "name": "Ibn Gabirol St", "distance_m": 240},
+  {"id": "21347", "name": "Kaplan St", "distance_m": 410},
+  {"id": "21348", "name": "Azrieli Center", "distance_m": 560},
+  {"id": "21349", "name": "Hashalom Station", "distance_m": 780},
+  {"id": "21350", "name": "Dizengoff Center", "distance_m": 950}
+]}

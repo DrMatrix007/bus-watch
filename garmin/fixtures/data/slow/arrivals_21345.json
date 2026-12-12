@@ -1,0 +1,7 @@
+{"arrivals": [
+  {"line": "5", "dest": "Holon", "eta_min": 3},
+  {"line": "18", "dest": "Bat Yam", "eta_min": 7},
+  {"line": "5", "dest": "Holon", "eta_min": 12},
+  {"line": "61", "dest": "Ramat Gan", "eta_min": 15},
+  {"line": "4", "dest": "Tel Aviv University", "eta_min": 21}
+]}

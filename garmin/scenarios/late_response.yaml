@@ -1,0 +1,15 @@
+name: late_response
+device: epix2pro51mm
+fixture: slow
+timeout_s: 30
+steps:
+  - reset_app_data:
+  - launch:
+  - wait_state: 'view=="stops" and status=="ok"'
+  - press: select
+  - wait_state: 'view=="arrivals" and status=="loading"'
+  - press: esc
+  - mark:
+  - sleep: 12
+  - assert_no_state: 'view=="arrivals"'
+  - assert_no_errors:

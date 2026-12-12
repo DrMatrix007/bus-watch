@@ -1,0 +1,5 @@
+{"arrivals": [
+  {"line": "1", "dest": "Central", "eta_min": 4},
+  {"line": "2", "dest": "North", "eta_min": 9},
+  {"line": "3", "dest": "South", "eta_min": 14}
+]}

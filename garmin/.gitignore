@@ -1,0 +1,6 @@
+bin/
+*.prg
+*.prg.debug.xml
+fixtures/__pycache__
+.pytest_cache
+backend/*.db

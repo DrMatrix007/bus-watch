@@ -1,0 +1,9 @@
+name: empty_stops
+device: epix2pro51mm
+fixture: empty
+timeout_s: 60
+steps:
+  - reset_app_data:
+  - launch:
+  - wait_state: 'view=="stops" and status=="empty" and count==0 and favorites==0'
+  - assert_no_errors:

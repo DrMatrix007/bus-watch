@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:bus_watch/core/providers.dart';
 import 'package:bus_watch/data/bus_tracking_service.dart';
 import 'package:bus_watch/data/bus_watch_repository.dart';
+import 'package:bus_watch/data/favorites_store.dart';
 import 'package:bus_watch/data/in_memory_bus_watch_repository.dart';
 import 'package:bus_watch/data/location_service.dart';
 import 'package:bus_watch/data/notification_service.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeLocationService implements LocationService {
   @override
@@ -80,7 +82,15 @@ class _FakeBusTrackingService implements BusTrackingService {
 void main() {
   setUpAll(() {
     registerFallbackValue(Uri.parse('https://example.com'));
+    SharedPreferences.setMockInitialValues({});
   });
+
+  Future<FavoritesStore> favoritesStoreFor(http.Client httpClient) async {
+    when(
+      () => httpClient.put(any(), headers: any(named: 'headers'), body: any(named: 'body')),
+    ).thenAnswer((_) async => http.Response('', 200));
+    return FavoritesStore(await SharedPreferences.getInstance(), httpClient);
+  }
 
   testWidgets('caps rendered nearby-stop markers at 10 even when more are returned', (
     tester,
@@ -99,9 +109,12 @@ void main() {
       (_) async => http.Response(jsonEncode(nearbyStops), 200),
     );
 
+    final favoritesStore = await favoritesStoreFor(httpClient);
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          favoritesStoreProvider.overrideWithValue(favoritesStore),
           busWatchRepositoryProvider.overrideWith(
             (ref) async => InMemoryBusWatchRepository() as BusWatchRepository,
           ),
@@ -158,9 +171,12 @@ void main() {
         return http.Response(jsonEncode(arrivalsResponse), 200);
       });
 
+      final favoritesStore = await favoritesStoreFor(httpClient);
+
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            favoritesStoreProvider.overrideWithValue(favoritesStore),
             busWatchRepositoryProvider.overrideWith(
               (ref) async => repository as BusWatchRepository,
             ),
@@ -204,4 +220,156 @@ void main() {
       expect(trackingService.startedWatches.single.line.routeShortName, '5');
     },
   );
+
+  Future<void> pumpMap(
+    WidgetTester tester, {
+    required http.Client httpClient,
+    required FavoritesStore favoritesStore,
+    required Object stopCode,
+  }) async {
+    when(() => httpClient.get(any(), headers: any(named: 'headers'))).thenAnswer((invocation) async {
+      final uri = invocation.positionalArguments.first as Uri;
+      if (uri.path == '/nearby') {
+        return http.Response(
+          jsonEncode([
+            {
+              'code': stopCode,
+              'name': {'EN': 'Rabin Square'},
+              'distance': 120.0,
+              'location': {'lat': 32.081, 'lon': 34.781},
+            },
+          ]),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'visits': {}}), 200);
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          favoritesStoreProvider.overrideWithValue(favoritesStore),
+          busWatchRepositoryProvider.overrideWith(
+            (ref) async => InMemoryBusWatchRepository() as BusWatchRepository,
+          ),
+          locationServiceProvider.overrideWithValue(_FakeLocationService()),
+          httpClientProvider.overrideWithValue(httpClient),
+        ],
+        child: const MaterialApp(home: LiveMapScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+  }
+
+  Future<void> openSheet(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.location_on_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+  }
+
+  Future<FavoritesStore> freshFavoritesStore(http.Client httpClient) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+    return favoritesStoreFor(httpClient);
+  }
+
+  testWidgets('favorite star toggles the stop in the favorites store', (tester) async {
+    final httpClient = _MockHttpClient();
+    final favoritesStore = await freshFavoritesStore(httpClient);
+    await pumpMap(tester, httpClient: httpClient, favoritesStore: favoritesStore, stopCode: '12345');
+    await openSheet(tester);
+
+    expect(find.byIcon(Icons.star_border), findsOneWidget);
+    expect(favoritesStore.contains('12345'), isFalse);
+
+    await tester.tap(find.byKey(const Key('favorite-button')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(favoritesStore.contains('12345'), isTrue);
+    expect(find.byIcon(Icons.star), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('favorite-button')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(favoritesStore.contains('12345'), isFalse);
+    expect(find.byIcon(Icons.star_border), findsOneWidget);
+  });
+
+  testWidgets('hides the favorite star when the stop has no numeric stop code', (tester) async {
+    final httpClient = _MockHttpClient();
+    final favoritesStore = await freshFavoritesStore(httpClient);
+    await pumpMap(tester, httpClient: httpClient, favoritesStore: favoritesStore, stopCode: 'abc');
+    await openSheet(tester);
+
+    expect(find.text('Rabin Square'), findsOneWidget);
+    expect(find.byKey(const Key('favorite-button')), findsNothing);
+  });
+
+  testWidgets('shows a snackbar and keeps 10 favorites when the list is full', (tester) async {
+    final httpClient = _MockHttpClient();
+    final favoritesStore = await freshFavoritesStore(httpClient);
+    for (var i = 0; i < 10; i++) {
+      await favoritesStore.toggle((id: 'fav-$i', name: 'Fav $i'));
+    }
+    await pumpMap(tester, httpClient: httpClient, favoritesStore: favoritesStore, stopCode: '12345');
+    await openSheet(tester);
+
+    await tester.tap(find.byKey(const Key('favorite-button')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Favorites list is full (10)'), findsOneWidget);
+    expect(favoritesStore.contains('12345'), isFalse);
+    for (var i = 0; i < 10; i++) {
+      expect(favoritesStore.contains('fav-$i'), isTrue);
+    }
+  });
+
+  testWidgets('pair dialog rejects an invalid code, sends nothing, and stays open', (tester) async {
+    final httpClient = _MockHttpClient();
+    final favoritesStore = await freshFavoritesStore(httpClient);
+    await pumpMap(tester, httpClient: httpClient, favoritesStore: favoritesStore, stopCode: '12345');
+
+    await tester.tap(find.byKey(const Key('pair-watch-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byKey(const Key('pair-code-field')), 'nope');
+    await tester.tap(find.byKey(const Key('pair-save-button')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Invalid code'), findsOneWidget);
+    expect(find.byKey(const Key('pair-code-field')), findsOneWidget);
+    expect(favoritesStore.pairCode, isNull);
+    verifyNever(() => httpClient.put(any(), headers: any(named: 'headers'), body: any(named: 'body')));
+  });
+
+  testWidgets('pair dialog accepts a dashed code, closes, saves it, pushes, and shows Watch paired', (
+    tester,
+  ) async {
+    final httpClient = _MockHttpClient();
+    final favoritesStore = await freshFavoritesStore(httpClient);
+    await pumpMap(tester, httpClient: httpClient, favoritesStore: favoritesStore, stopCode: '12345');
+
+    await tester.tap(find.byKey(const Key('pair-watch-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byKey(const Key('pair-code-field')), 'K7M2P-9X4QR');
+    await tester.tap(find.byKey(const Key('pair-save-button')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(const Key('pair-code-field')), findsNothing);
+    expect(find.text('Watch paired'), findsOneWidget);
+    expect(favoritesStore.pairCode, 'k7m2p9x4qr');
+    verify(
+      () => httpClient.put(any(), headers: any(named: 'headers'), body: any(named: 'body')),
+    ).called(1);
+  });
 }
