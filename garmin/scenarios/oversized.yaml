@@ -1,0 +1,9 @@
+name: oversized
+device: epix2pro51mm
+fixture: oversized
+timeout_s: 60
+steps:
+  - reset_app_data:
+  - launch:
+  - wait_state: 'view=="stops" and (status=="ok" or status=="error")'
+  - assert_no_errors:

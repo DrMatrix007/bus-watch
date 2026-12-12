@@ -3,6 +3,7 @@ import 'package:bus_watch/data/bus_tracking_service.dart';
 import 'package:bus_watch/data/bus_watch_check_orchestrator.dart';
 import 'package:bus_watch/data/bus_watch_repository.dart';
 import 'package:bus_watch/data/curlbus_api_client.dart';
+import 'package:bus_watch/data/favorites_store.dart';
 import 'package:bus_watch/data/flutter_background_tracking_service.dart';
 import 'package:bus_watch/data/flutter_local_notification_service.dart';
 import 'package:bus_watch/data/geolocator_location_service.dart';
@@ -32,6 +33,8 @@ final strideApiClientProvider = Provider<StrideApiClient>((ref) {
 final curlbusApiClientProvider = Provider<CurlbusApiClient>((ref) {
   return CurlbusApiClient(ref.watch(httpClientProvider));
 });
+
+final favoritesStoreProvider = Provider<FavoritesStore>((ref) => throw UnimplementedError());
 
 final appDatabaseProvider = FutureProvider<Database>((ref) => openAppDatabase());
 

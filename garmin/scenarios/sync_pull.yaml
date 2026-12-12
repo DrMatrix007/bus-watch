@@ -1,0 +1,23 @@
+name: sync_pull
+device: epix2pro51mm
+fixture: normal
+timeout_s: 15
+steps:
+  - reset_app_data:
+  - launch:
+  - wait_state: 'view=="stops" and status=="ok" and count>=6 and favorites==0 and sync_code=="k7m2p9x4qr"'
+  - press: select
+  - wait_state: 'view=="arrivals" and stop=="21345" and status=="ok"'
+  - press: menu
+  - wait_state: 'view=="arrivals" and favorite==True'
+  - press: back
+  - wait_state: 'view=="stops" and favorites==1 and rows[0].id=="21345"'
+  - launch:
+  - wait_state: 'view=="stops" and status=="ok" and favorites==1 and rows[0].id=="21345" and rows[0].fav==True'
+  - fixture: synced
+  - launch:
+  - wait_state: 'view=="stops" and favorites==2 and rows[0].id=="21350" and rows[1].id=="30001" and rows[0].fav==True'
+  - fixture: synced_empty
+  - launch:
+  - wait_state: 'view=="stops" and status=="ok" and favorites==0'
+  - assert_no_errors:

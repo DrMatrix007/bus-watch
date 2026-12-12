@@ -1,0 +1,13 @@
+name: loading_state
+device: epix2pro51mm
+fixture: slow
+timeout_s: 30
+steps:
+  - reset_app_data:
+  - launch:
+  - wait_state: 'view=="stops" and status=="loading"'
+  - wait_state: 'view=="stops" and status=="ok"'
+  - press: select
+  - wait_state: 'view=="arrivals" and status=="loading"'
+  - wait_state: 'view=="arrivals" and status=="ok"'
+  - assert_no_errors:

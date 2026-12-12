@@ -89,6 +89,15 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen>
     );
   }
 
+  Future<void> _showPairDialog() async {
+    final paired = await showDialog<bool>(
+      context: context,
+      builder: (context) => const _PairWatchDialog(),
+    );
+    if (paired != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Watch paired')));
+  }
+
   Future<void> _maybeFetchNearbyStops(GeoPoint location) async {
     final lastFetchLocation = _lastNearbyFetchLocation;
     if (lastFetchLocation != null &&
@@ -110,7 +119,17 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Live map')),
+      appBar: AppBar(
+        title: const Text('Live map'),
+        actions: [
+          IconButton(
+            key: const Key('pair-watch-button'),
+            tooltip: 'Pair watch',
+            icon: const Icon(Icons.watch),
+            onPressed: _showPairDialog,
+          ),
+        ],
+      ),
       body: switch (_status) {
         _LocationStatus.loading => const Center(child: CircularProgressIndicator()),
         _LocationStatus.denied => _PermissionDenied(onRetry: _initLocation),
@@ -350,12 +369,38 @@ class _ArrivalsSheetState extends ConsumerState<_ArrivalsSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.stop.name, style: Theme.of(context).textTheme.headlineSmall),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(widget.stop.name, style: Theme.of(context).textTheme.headlineSmall),
+                ),
+                if (widget.stop.stopCode != null) _buildFavoriteButton(widget.stop.stopCode.toString()),
+              ],
+            ),
             const SizedBox(height: 12),
             _buildBody(),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildFavoriteButton(String stopId) {
+    final favorites = ref.read(favoritesStoreProvider);
+    return IconButton(
+      key: const Key('favorite-button'),
+      tooltip: 'Favorite',
+      icon: Icon(favorites.contains(stopId) ? Icons.star : Icons.star_border),
+      onPressed: () async {
+        final accepted = await favorites.toggle((id: stopId, name: widget.stop.name));
+        if (!mounted) return;
+        setState(() {});
+        if (!accepted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Favorites list is full (10)')),
+          );
+        }
+      },
     );
   }
 
@@ -406,6 +451,74 @@ class _ArrivalsSheetState extends ConsumerState<_ArrivalsSheet> {
     final diff = arrival.eta.difference(DateTime.now());
     if (diff.inSeconds <= 60) return 'arriving now';
     return 'in ${diff.inMinutes} min';
+  }
+}
+
+class _PairWatchDialog extends ConsumerStatefulWidget {
+  const _PairWatchDialog();
+
+  @override
+  ConsumerState<_PairWatchDialog> createState() => _PairWatchDialogState();
+}
+
+class _PairWatchDialogState extends ConsumerState<_PairWatchDialog> {
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: ref.read(favoritesStoreProvider).pairCode);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final paired = await ref.read(favoritesStoreProvider).pair(_controller.text);
+    if (!mounted) return;
+    if (paired) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() => _errorText = 'Invalid code');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Pair watch'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            key: const Key('pair-code-field'),
+            controller: _controller,
+            decoration: InputDecoration(
+              hintText: 'Code shown on the watch, e.g. K7M2P-9X4QR',
+              errorText: _errorText,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            "Pairing replaces the watch's favorites with the app's list.",
+            style: TextStyle(color: Colors.white70),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        TextButton(
+          key: const Key('pair-save-button'),
+          onPressed: _save,
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }
 

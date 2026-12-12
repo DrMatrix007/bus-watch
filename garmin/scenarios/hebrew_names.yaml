@@ -1,0 +1,12 @@
+name: hebrew_names
+device: epix2pro51mm
+fixture: hebrew
+timeout_s: 60
+steps:
+  - reset_app_data:
+  - launch:
+  - wait_state: 'view=="stops" and status=="ok"'
+  - screenshot: hebrew_stops
+  - press: select
+  - wait_state: 'view=="arrivals" and status=="ok"'
+  - screenshot: hebrew_arrivals
